@@ -40,3 +40,16 @@ python3 -m unittest discover -s tests -v
 - Duplicate clip IDs (including conflicting labels), invalid numeric IDs, unknown emotions, missing required columns, missing split directories, and empty annotation files stop preparation. A failed validation preserves an existing manifest.
 
 Manifest ordering and subset selection are independent of CSV row order and absolute installation path. Repeating the command with the same annotations, available clips, and arguments produces byte-identical JSON.
+
+## Development roadmap
+
+Phase 1 delivers the MELD manifest and training subset described above. The remaining phases build on that manifest in order.
+
+| Planned phase | Development | Completion check |
+| --- | --- | --- |
+| 2. Feature extraction | Generate 13 MFCC values per audio clip and 16 × 2,048 ResNet50 features per video. Save numeric arrays keyed by clip ID and record decode failures. | Reordering input clips preserves their features and labels. Interrupted extraction can resume. |
+| 3. Audio baseline | Train a Random Forest on the new MFCC features and save its preprocessing settings and emotion order. | A fresh process predicts from an MP4 and reproduces the scores obtained from its cached features. |
+| 4. Video baseline | Compare a classifier using averaged frame embeddings with the BiLSTM on the same development clips. | Both models have comparable development metrics, and the selected model reloads and predicts from video. |
+| 5. Audio-video fusion | Join predictions by clip ID and emotion order. Compare probability averaging with a classifier trained on independent base-model predictions. | Shuffling either input preserves fusion scores. Evaluate all candidates on the same development clips. |
+| 6. Single-clip prediction | Package the selected models, preprocessing, class labels, and versions behind one prediction command. Define behavior for missing audio or unreadable video. | A fresh checkout with the released bundle predicts from one MP4 and reports the mode, label, and class scores. |
+| 7. Final evaluation | Freeze model choices, evaluate once on the official test split, and update the project results. | Publish accuracy, macro-F1, per-emotion scores, coverage, and the configuration needed to reproduce the comparison. |
