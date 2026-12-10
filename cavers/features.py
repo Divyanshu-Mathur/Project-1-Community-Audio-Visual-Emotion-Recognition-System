@@ -1,0 +1,201 @@
+"""Extract and cache CAVERS audio and video features."""
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import tempfile
+from importlib.metadata import version
+from pathlib import Path
+from zipfile import BadZipFile
+
+import numpy as np
+
+SHAPES = {"audio": (13,), "video": (16, 2048)}
+CLIP_ID = re.compile(r"(train|dev|test)/dia[0-9]+_utt[0-9]+")
+AUDIO_SETTINGS = {"sample_rate": 16000, "seconds": 5, "n_mfcc": 13,
+                  "n_fft": 1024, "hop_length": 256, "n_mels": 64}
+
+
+class DecodeError(ValueError):
+    """The input media could not be decoded for this modality."""
+
+
+def settings(modality):
+    if modality == "audio":
+        return {"revision": 1, **AUDIO_SETTINGS,
+                "librosa": version("librosa"), "ffmpeg_package": version("imageio-ffmpeg"),
+                "numpy": np.__version__}
+    return {"revision": 1, "frames": 16, "resolution": 224, "weights": "imagenet",
+            "tensorflow": version("tensorflow"), "opencv": version("opencv-python-headless"),
+            "keras": version("keras"), "numpy": np.__version__}
+
+
+def audio_features(path):
+    import imageio_ffmpeg
+    import librosa
+
+    config = AUDIO_SETTINGS
+    command = [
+        imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-v", "error", "-i", str(path.resolve()),
+        "-map", "0:a:0", "-vn", "-t", str(config["seconds"]), "-ac", "1",
+        "-ar", str(config["sample_rate"]), "-f", "f32le", "pipe:1",
+    ]
+    try:
+        result = subprocess.run(command, capture_output=True, timeout=60, check=False)
+    except subprocess.TimeoutExpired as error:
+        raise DecodeError("Audio decode timed out") from error
+    if result.returncode or not result.stdout:
+        raise DecodeError(result.stderr.decode(errors="replace").strip() or "No audio samples")
+    samples = np.frombuffer(result.stdout, dtype="<f4")
+    samples = librosa.util.fix_length(samples, size=config["sample_rate"] * config["seconds"])
+    features = librosa.feature.mfcc(
+        y=samples, sr=config["sample_rate"], n_mfcc=config["n_mfcc"],
+        n_fft=config["n_fft"], hop_length=config["hop_length"], n_mels=config["n_mels"],
+    )
+    return features.mean(axis=1)
+
+
+class VideoExtractor:
+    def __init__(self):
+        import tensorflow as tf
+
+        self.resnet = tf.keras.applications.ResNet50(weights="imagenet", include_top=False, pooling="avg")
+        self.preprocess = tf.keras.applications.resnet50.preprocess_input
+
+    def __call__(self, path):
+        import cv2
+
+        capture = cv2.VideoCapture(str(path))
+        try:
+            frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
+            if frame_count < 1:
+                raise DecodeError("No readable video frames")
+            frames = []
+            previous = -1
+            for index in np.linspace(0, frame_count - 1, SHAPES["video"][0], dtype=int):
+                if index != previous:
+                    capture.set(cv2.CAP_PROP_POS_FRAMES, int(index))
+                    ok, frame = capture.read()
+                    if not ok:
+                        raise DecodeError(f"Could not decode video frame {index}")
+                    resized = cv2.resize(frame, (224, 224))
+                    frames.append(cv2.cvtColor(resized, cv2.COLOR_BGR2RGB))
+                else:
+                    frames.append(frames[-1])
+                previous = index
+        finally:
+            capture.release()
+
+        return self.resnet(self.preprocess(np.asarray(frames, dtype=np.float32)), training=False).numpy()
+
+
+def feature_path(output, modality, clip_id):
+    if not CLIP_ID.fullmatch(clip_id):
+        raise ValueError(f"Invalid clip ID: {clip_id!r}")
+    return output / modality / f"{clip_id}.npz"
+
+
+def validate_features(values, modality):
+    if values.shape != SHAPES[modality] or values.dtype != np.float32 or not np.isfinite(values).all():
+        raise ValueError(f"Invalid {modality} features: expected finite float32 {SHAPES[modality]}")
+    return values
+
+
+def load_features(path, modality, clip_id, config, source_hash=None):
+    with np.load(path, allow_pickle=False) as archive:
+        metadata = json.loads(archive["metadata"].item())
+        if (metadata["clip_id"] != clip_id or metadata["settings"] != config
+                or (source_hash is not None and metadata["source_sha256"] != source_hash)):
+            raise ValueError(f"Feature metadata mismatch for {clip_id}")
+        return validate_features(archive["values"], modality)
+
+
+def write_atomic(path, write):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
+        temp_path = Path(temp.name)
+        try:
+            write(temp)
+            temp.close()
+            temp_path.replace(path)
+        finally:
+            temp_path.unlink(missing_ok=True)
+
+
+def read_manifest(path):
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if manifest["schema_version"] != 1:
+        raise ValueError("Expected a Phase 1 manifest with schema_version 1")
+    clips = {}
+    for clip in manifest["clips"]:
+        clip_id = clip["clip_id"]
+        match = CLIP_ID.fullmatch(clip_id)
+        if not match or match[1] != clip["split"] or clip_id in clips:
+            raise ValueError(f"Invalid or duplicate manifest clip ID: {clip_id!r}")
+        clips[clip_id] = clip
+    return manifest, clips
+
+
+def extract(manifest_path, data_root, output, modalities, subset):
+    manifest, clips = read_manifest(manifest_path)
+    selected = manifest["train_subset"]["clip_ids"] if subset else clips
+    counts = {"written": 0, "cached": 0, "failed": 0}
+    failures = []
+    data_root = data_root.resolve()
+    for modality in modalities:
+        config = settings(modality)
+        extractor = audio_features if modality == "audio" else None
+        for clip_id in sorted(selected):
+            path = feature_path(output, modality, clip_id)
+            try:
+                source = (data_root / clips[clip_id]["video_path"]).resolve()
+                if not source.is_relative_to(data_root):
+                    raise DecodeError("Media path is outside the data root")
+                with source.open("rb") as stream:
+                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            except (DecodeError, OSError) as error:
+                path.unlink(missing_ok=True)
+                failures.append(dict(clip_id=clip_id, modality=modality, reason=str(error)))
+                counts["failed"] += 1
+                continue
+            try:
+                load_features(path, modality, clip_id, config, digest)
+            except (OSError, ValueError, KeyError, TypeError, EOFError, BadZipFile):
+                pass
+            else:
+                counts["cached"] += 1
+                continue
+            if extractor is None:
+                extractor = VideoExtractor()
+            try:
+                values = validate_features(np.asarray(extractor(source), dtype=np.float32), modality)
+            except ValueError as error:
+                path.unlink(missing_ok=True)
+                failures.append(dict(clip_id=clip_id, modality=modality, reason=str(error)))
+                counts["failed"] += 1
+                continue
+            metadata = json.dumps(dict(clip_id=clip_id, settings=config, source_sha256=digest))
+            write_atomic(path, lambda stream: np.savez(stream, values=values, metadata=metadata))
+            counts["written"] += 1
+    return dict(counts=counts, failures=failures)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, default=Path("artifacts/meld-manifest.json"))
+    parser.add_argument("--data-root", type=Path, required=True)
+    parser.add_argument("--output", type=Path, default=Path("artifacts/features"))
+    parser.add_argument("--modality", choices=("audio", "video", "both"), default="both")
+    parser.add_argument("--train-subset", action="store_true")
+    args = parser.parse_args()
+    modalities = tuple(SHAPES) if args.modality == "both" else (args.modality,)
+    report = extract(args.manifest, args.data_root, args.output, modalities, args.train_subset)
+    write_atomic(args.output / "extraction-report.json",
+                 lambda stream: stream.write(json.dumps(report, indent=2).encode()))
+    print(json.dumps(report["counts"]))
+
+
+if __name__ == "__main__":
+    main()

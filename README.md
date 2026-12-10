@@ -41,13 +41,25 @@ python3 -m unittest discover -s tests -v
 
 Manifest ordering and subset selection are independent of CSV row order and absolute installation path. Repeating the command with the same annotations, available clips, and arguments produces byte-identical JSON.
 
+## Extract features
+
+Use Python 3.11 or 3.12 for the feature dependencies. The FFmpeg wheel supplies a local decoder on supported platforms. Video extraction downloads Keras ImageNet weights on the first run.
+
+```sh
+python3 -m pip install -r requirements-features.txt
+python3 -m cavers.features --data-root data/MELD.Raw --train-subset
+```
+
+Omit `--train-subset` to process all included clips in the manifest. Use `--modality audio` or `--modality video` to run a single extractor. Each output is a pickle-free NPZ file under `artifacts/features/<modality>/<split>/`. The loader checks clip ID, settings, shape, dtype, and finite values. Repeating the command reuses valid files when their source content and extraction settings match. Each file is committed to disk atomically, so a stopped run can resume.
+
+Audio uses 16 kHz mono, truncated or zero-padded to five seconds, with 13 MFCC values averaged over time. An audio track containing silence is valid. A missing audio track is recorded as a failure. Video uses 16 evenly spaced RGB frames and ImageNet ResNet50 pooled embeddings. Short clips reuse sampled frames when needed. Inspect `extraction-report.json` for counts and failed clips after each run.
+
 ## Development roadmap
 
-Phase 1 delivers the MELD manifest and training subset described above. The remaining phases build on that manifest in order.
+Phases 1 and 2 deliver the MELD manifest and the audio and video feature cache described above.
 
 | Planned phase | Development | Completion check |
 | --- | --- | --- |
-| 2. Feature extraction | Generate 13 MFCC values per audio clip and 16 × 2,048 ResNet50 features per video. Save numeric arrays keyed by clip ID and record decode failures. | Reordering input clips preserves their features and labels. Interrupted extraction can resume. |
 | 3. Audio baseline | Train a Random Forest on the new MFCC features and save its preprocessing settings and emotion order. | A fresh process predicts from an MP4 and reproduces the scores obtained from its cached features. |
 | 4. Video baseline | Compare a classifier using averaged frame embeddings with the BiLSTM on the same development clips. | Both models have comparable development metrics, and the selected model reloads and predicts from video. |
 | 5. Audio-video fusion | Join predictions by clip ID and emotion order. Compare probability averaging with a classifier trained on independent base-model predictions. | Shuffling either input preserves fusion scores. Evaluate all candidates on the same development clips. |
