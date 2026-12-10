@@ -54,13 +54,25 @@ Omit `--train-subset` to process all included clips in the manifest. Use `--moda
 
 Audio uses 16 kHz mono, truncated or zero-padded to five seconds, with 13 MFCC values averaged over time. An audio track containing silence is valid. A missing audio track is recorded as a failure. Video uses 16 evenly spaced RGB frames and ImageNet ResNet50 pooled embeddings. Short clips reuse sampled frames when needed. Inspect `extraction-report.json` for counts and failed clips after each run.
 
+## Train and run the audio baseline
+
+```sh
+python3 -m pip install -r requirements-audio.txt
+python3 -m cavers.features --data-root data/MELD.Raw --modality audio
+python3 -m cavers.audio_model train
+python3 -m cavers.audio_model predict path/to/clip.mp4
+```
+
+For a small training run, add `--train-subset` to the training command. Extract all available audio first if you also want development metrics. The trainer checks that training features cover all seven classes. It reports feature coverage and compares the Random Forest with the training majority class on available official development clips. Use the complete development split for a representative comparison. Test clips are excluded from training and scoring.
+
+The bundle at `artifacts/audio.skops` stores the fitted forest, extractor settings, class order, and training report. The prediction command checks compatibility before using the same MFCC extractor on the input clip. Use locally generated bundles or bundles from a trusted source.
+
 ## Development roadmap
 
-Phases 1 and 2 deliver the MELD manifest and the audio and video feature cache described above.
+Phases 1 through 3 deliver the MELD manifest, audio and video extraction, and the audio-only baseline.
 
 | Planned phase | Development | Completion check |
 | --- | --- | --- |
-| 3. Audio baseline | Train a Random Forest on the new MFCC features and save its preprocessing settings and emotion order. | A fresh process predicts from an MP4 and reproduces the scores obtained from its cached features. |
 | 4. Video baseline | Compare a classifier using averaged frame embeddings with the BiLSTM on the same development clips. | Both models have comparable development metrics, and the selected model reloads and predicts from video. |
 | 5. Audio-video fusion | Join predictions by clip ID and emotion order. Compare probability averaging with a classifier trained on independent base-model predictions. | Shuffling either input preserves fusion scores. Evaluate all candidates on the same development clips. |
 | 6. Single-clip prediction | Package the selected models, preprocessing, class labels, and versions behind one prediction command. Define behavior for missing audio or unreadable video. | A fresh checkout with the released bundle predicts from one MP4 and reports the mode, label, and class scores. |
