@@ -27,7 +27,7 @@ def settings(modality):
         return {"revision": 1, **AUDIO_SETTINGS,
                 "librosa": version("librosa"), "ffmpeg_package": version("imageio-ffmpeg"),
                 "numpy": np.__version__}
-    extra = {"crop": "frontal-mouth-motion-v1", "fallback": "full-frame"} if modality == "face" else {}
+    extra = {"crop": "frontal-mouth-motion-v2", "detection_width": 320, "fallback": "full-frame"} if modality == "face" else {}
     return {**extra, "revision": 1, "frames": 16, "resolution": 224, "weights": "imagenet",
             "tensorflow": version("tensorflow"), "opencv": version("opencv-python-headless"),
             "keras": version("keras"), "numpy": np.__version__}
@@ -68,13 +68,20 @@ def moving_face(frame, reference, detector):
     """Choose a frontal face by lower-face motion, falling back to the full frame."""
     import cv2
 
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    height, width = frame.shape[:2]
+    scale = min(320 / width, 1)
+    def detection_image(image):
+        if scale < 1:
+            image = cv2.resize(image, (320, max(1, round(height * scale))), interpolation=cv2.INTER_AREA)
+        return cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+
+    gray = detection_image(frame)
     faces = detector.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=4, minSize=(24, 24))
     if not len(faces):
         return frame
     motion = None
     if reference is not None and reference.shape == frame.shape:
-        motion = cv2.absdiff(gray, cv2.cvtColor(reference, cv2.COLOR_BGR2GRAY))
+        motion = cv2.absdiff(gray, detection_image(reference))
 
     def rank(box):
         x, y, w, h = box
@@ -85,7 +92,7 @@ def moving_face(frame, reference, detector):
         return score, w * h, -x, -y
 
     x, y, w, h = max(faces, key=rank)
-    return frame[y:y + h, x:x + w]
+    return frame[round(y / scale):round((y + h) / scale), round(x / scale):round((x + w) / scale)]
 
 
 class VideoExtractor:
@@ -105,34 +112,44 @@ class VideoExtractor:
     def __call__(self, path):
         import cv2
 
-        capture = cv2.VideoCapture(str(path))
+        capture = cv2.VideoCapture(str(path), cv2.CAP_FFMPEG, [cv2.CAP_PROP_N_THREADS, 1])
+        if not capture.isOpened():
+            capture.release()
+            capture = cv2.VideoCapture(str(path))
         try:
             frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
             if frame_count < 1:
                 raise DecodeError("No readable video frames")
-            frames = []
-            previous = -1
-            for index in np.linspace(0, frame_count - 1, SHAPES["video"][0], dtype=int):
-                if index != previous:
-                    reference = None
-                    if self.detector is not None and index >= 2:
-                        capture.set(cv2.CAP_PROP_POS_FRAMES, int(index) - 2)
-                        ok, reference = capture.read()
-                        if not ok:
-                            reference = None
-                        capture.grab()
-                    else:
-                        capture.set(cv2.CAP_PROP_POS_FRAMES, int(index))
-                    ok, frame = capture.read()
-                    if not ok:
-                        raise DecodeError(f"Could not decode video frame {index}")
+            indices = np.linspace(0, frame_count - 1, SHAPES["video"][0], dtype=int)
+            targets = set(indices)
+            needed = set(targets)
+            if self.detector is not None:
+                needed.update(i - 2 for i in targets if i >= 2)
+            recent = {}
+            sampled = {}
+            position = 0
+            for index in sorted(needed):
+                if index - position > 32:
+                    if not capture.set(cv2.CAP_PROP_POS_FRAMES, int(index)):
+                        raise DecodeError(f"Could not seek to frame {index}")
+                    position = index
+                while position < index:
+                    if not capture.grab():
+                        raise DecodeError(f"Could not advance past frame {position}")
+                    position += 1
+                ok, frame = capture.read()
+                if not ok:
+                    raise DecodeError(f"Could not decode video frame {index}")
+                position += 1
+                if self.detector is not None:
+                    recent = {i: value for i, value in recent.items() if i >= index - 2}
+                    recent[index] = frame
+                if index in targets:
                     if self.detector is not None:
-                        frame = moving_face(frame, reference, self.detector)
+                        frame = moving_face(frame, recent.get(index - 2), self.detector)
                     resized = cv2.resize(frame, (224, 224))
-                    frames.append(cv2.cvtColor(resized, cv2.COLOR_BGR2RGB))
-                else:
-                    frames.append(frames[-1])
-                previous = index
+                    sampled[index] = cv2.cvtColor(resized, cv2.COLOR_BGR2RGB)
+            frames = [sampled[i] for i in indices]
         finally:
             capture.release()
 

@@ -131,7 +131,7 @@ Set `--device mps` on Apple Silicon or `--device cuda` on a supported GPU for fe
 
 Each candidate reads the same 16 sampled frames per clip. The pooled classifier averages the ResNet50 embeddings and fits a seven-class softmax layer. The BiLSTM preserves frame order and uses the notebook's three bidirectional layers (512, 256, and 128 units), pooling, and dense head. Both train for ten epochs with seed 42. Selection uses development macro-F1 with equal weight for each emotion.
 
-The second view detects frontal faces on each sampled frame. When several faces are visible, it selects the face with the most lower-face motion relative to upper-face motion over two frames. It uses face area to break ties and the full frame when detection fails. This heuristic can select a listener, particularly during scene cuts or when the speaker is offscreen. The benchmark measures emotion classification. Speaker localization accuracy would require separate annotations.
+The second view detects frontal faces on a copy of each sampled frame scaled to at most 320 pixels wide, then crops the original frame. When several faces are visible, it selects the face with the most lower-face motion relative to upper-face motion over two frames. It uses face area to break ties and the full frame when detection fails. This heuristic can select a listener, particularly during scene cuts or when the speaker is offscreen. The benchmark measures emotion classification. Speaker localization accuracy would require separate annotations.
 
 The following commands select up to 100 training clips per emotion and evaluate all available development clips. Use the same feature directory for both extraction commands.
 

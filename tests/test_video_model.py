@@ -24,6 +24,25 @@ class VideoModelTests(unittest.TestCase):
         detector.detectMultiScale.return_value = []
         self.assertIs(moving_face(frame, reference, detector), frame)
 
+    def test_short_video_repeats_the_requested_frames(self):
+        import cv2
+        import numpy as np
+        from cavers.features import VideoExtractor
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "short.avi"
+            writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), 10, (32, 32))
+            self.assertTrue(writer.isOpened())
+            for intensity in (20, 100, 200):
+                writer.write(np.full((32, 32, 3), intensity, dtype=np.uint8))
+            writer.release()
+            extractor = VideoExtractor.__new__(VideoExtractor)
+            extractor.detector = None
+            extractor.preprocess = np.asarray
+            extractor.resnet = lambda frames, training: tf.convert_to_tensor(frames[:, 0, 0, 0])
+            indices = np.linspace(0, 2, 16, dtype=int)
+            np.testing.assert_allclose(extractor(path), np.array([20, 100, 200])[indices], atol=2)
+
     def test_heads_reload_with_named_view_and_stable_probabilities(self):
         import numpy as np
         from cavers.video_model import HEADS, batch_scores, build_head, load_bundle, save_bundle
