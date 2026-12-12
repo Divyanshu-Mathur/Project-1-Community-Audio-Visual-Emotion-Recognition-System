@@ -171,12 +171,42 @@ python3 -m cavers.video_model predict path/to/clip.mp4 --bundle "$RUN/video.npz"
 
 The comparison verifies source MP4 hashes for each cached view. The selected bundle contains numeric classifier weights, the view, extractor settings, and class order. Prediction also uses the Keras ImageNet ResNet50 weights downloaded at first use.
 
+## Compare audio-video fusion
+
+Phase 5 evaluated the Phase 3 mean-pooled WavLM audio model and Phase 4 full-frame pooled video model on the same 1,108 official development clips. Each score is paired by split-qualified clip ID and emotion name. The comparison rejects missing, duplicate, or incompatible predictions and checks that independently shuffling the input rows preserves the paired scores.
+
+| Method | Development accuracy | Macro-F1 |
+| --- | ---: | ---: |
+| Audio only | **40.61%** | **0.2509** |
+| Video only | 16.25% | 0.1296 |
+| Equal probability average | 37.82% | 0.2295 |
+| Learned logistic fusion | 27.89% | 0.2170 |
+
+Audio alone remains the selected policy by development macro-F1. Averaging improved anger and sadness recall, while lower recall on other emotions reduced its overall score. The learned classifier improved joy recall from 16.6% to 29.4%, with neutral recall falling from 66.7% to 30.9%. The test split is reserved for Phase 7.
+
+The logistic fusion classifier trained on 700 paired training clips (100 per emotion) from 452 dialogues. Five stratified folds grouped clips by dialogue. Each audio head, including its feature scaler, was refit on the Phase 3 training clips outside the held-out dialogues. Each video head was refit on the Phase 4 training subset outside the same dialogues. The fusion classifier received only these held-out predictions. Development scoring used the original Phase 3 and 4 bundles. All five fold-specific audio fits reached the Phase 3 solver limit of 500 iterations.
+
+To reproduce the comparison, prepare the Phase 3 speech embeddings and the Phase 4 full-frame video cache using the commands above. The Phase 4 report supplies the paired clip IDs and expected video hashes.
+
+```sh
+python3 -m pip install -r requirements-speech.txt
+AUDIO=artifacts/audio-benchmark
+VIDEO=artifacts/phase4
+python3 -m cavers.fusion --audio-bundle "$AUDIO/selected.skops" \
+  --video-bundle benchmarks/phase-4-video.npz --video-report benchmarks/phase-4-video.json \
+  --audio-manifest "$AUDIO/manifest.json" --video-manifest "$VIDEO/manifest.json" \
+  --audio-root data/MELD-audio --speech-features "$AUDIO/embeddings" \
+  --video-features "$VIDEO/features" --report artifacts/phase5/results.json \
+  --policy artifacts/phase5/policy.json
+```
+
+The [fusion report](benchmarks/phase-5-fusion.json) includes per-emotion recall, confusion matrices, and the dialogue assignments for each fold. The [saved policy](benchmarks/phase-5-policy.json) records the selected method, the class order, the two base bundle hashes, and the fitted logistic coefficients for reproducing the learned candidate.
+
 ## Development roadmap
 
-Phases 1 through 4 deliver the MELD manifest, audio and video extraction, and evaluated audio and video models with single-clip prediction. Phase 5 combines their predictions.
+Phases 1 through 5 deliver the MELD manifest, feature extraction, audio and video classifiers, and the development comparison of unimodal and fused predictions. Phase 6 will package the selected policy for single-clip inference.
 
 | Planned phase | Development | Completion check |
 | --- | --- | --- |
-| 5. Audio-video fusion | Join predictions by clip ID and emotion order. Compare probability averaging with a classifier trained on independent base-model predictions. | Shuffling either input preserves fusion scores. Evaluate all candidates on the same development clips. |
 | 6. Single-clip prediction | Package the selected models, preprocessing, class labels, and versions behind one prediction command. Define behavior for missing audio or unreadable video. | A fresh checkout with the released bundle predicts from one MP4 and reports the mode, label, and class scores. |
 | 7. Final evaluation | Freeze model choices, evaluate once on the official test split, and update the project results. | Publish accuracy, macro-F1, per-emotion scores, coverage, and the configuration needed to reproduce the comparison. |
