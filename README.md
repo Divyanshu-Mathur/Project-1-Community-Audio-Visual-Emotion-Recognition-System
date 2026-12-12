@@ -2,6 +2,21 @@
 
 CAVERS is a community audio-visual emotion recognition project. Phase 1 builds the clip manifest for feature extraction and evaluation. The original notebooks and academic reports describe the earlier experiments.
 
+## Predict one MP4
+
+From a checkout of this repository, use Python 3.11 or 3.12. The two fitted classifiers and the Phase 5 policy are included.
+
+```sh
+python3 -m pip install -r requirements-predict.txt
+python3 -m cavers.predict path/to/clip.mp4
+```
+
+The command writes JSON with the inference `mode`, routing `reason`, predicted `emotion`, seven named class `scores`, and the classifier's SHA-256. Audio is the default because it achieved the highest development macro-F1. It uses up to the first five seconds of the first audio track, even when the video is absent or unreadable. Decodable silence follows the audio path.
+
+If audio is missing or fails to decode, the command tries the Phase 4 full-frame model on 16 sampled video frames and reports `mode=video` and `reason=audio_unavailable`. If neither track decodes, it exits with a nonzero status and writes an error to stderr. Classifier and checkpoint failures also surface as errors.
+
+On first use the audio path downloads and verifies the pinned Microsoft WavLM Base checkpoint (about 360 MiB). For offline use, pass `--checkpoint /path/to/checkpoint` containing the pinned `config.json` and `pytorch_model.bin`, or use the populated Hugging Face cache with `HF_HUB_OFFLINE=1`. The video fallback uses Keras ImageNet ResNet50 weights and requires a populated Keras cache for offline use. The predictor verifies the selected classifier against the [released policy](benchmarks/phase-5-policy.json) before loading it.
+
 ## Prepare MELD
 
 Use Python 3.9 or newer. The preparation command uses the standard library. FFmpeg is needed later for audio extraction. Phase 1 checks filenames and file sizes without decoding media.
@@ -204,9 +219,8 @@ The [fusion report](benchmarks/phase-5-fusion.json) includes per-emotion recall,
 
 ## Development roadmap
 
-Phases 1 through 5 deliver the MELD manifest, feature extraction, audio and video classifiers, and the development comparison of unimodal and fused predictions. Phase 6 will package the selected policy for single-clip inference.
+Phases 1 through 6 deliver the MELD manifest, feature extraction, evaluated classifiers and fusion policy, and a single-clip prediction command. The official test evaluation remains for Phase 7.
 
 | Planned phase | Development | Completion check |
 | --- | --- | --- |
-| 6. Single-clip prediction | Package the selected models, preprocessing, class labels, and versions behind one prediction command. Define behavior for missing audio or unreadable video. | A fresh checkout with the released bundle predicts from one MP4 and reports the mode, label, and class scores. |
 | 7. Final evaluation | Freeze model choices, evaluate once on the official test split, and update the project results. | Publish accuracy, macro-F1, per-emotion scores, coverage, and the configuration needed to reproduce the comparison. |

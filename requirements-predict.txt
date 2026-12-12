@@ -1,0 +1,2 @@
+-r requirements-speech.txt
+keras==3.16.0

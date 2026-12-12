@@ -110,50 +110,56 @@ class VideoExtractor:
         self.preprocess = tf.keras.applications.resnet50.preprocess_input
 
     def __call__(self, path):
-        import cv2
+        return self.embed(sample_video(path, self.detector))
 
-        capture = cv2.VideoCapture(str(path), cv2.CAP_FFMPEG, [cv2.CAP_PROP_N_THREADS, 1])
-        if not capture.isOpened():
-            capture.release()
-            capture = cv2.VideoCapture(str(path))
-        try:
-            frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
-            if frame_count < 1:
-                raise DecodeError("No readable video frames")
-            indices = np.linspace(0, frame_count - 1, SHAPES["video"][0], dtype=int)
-            targets = set(indices)
-            needed = set(targets)
-            if self.detector is not None:
-                needed.update(i - 2 for i in targets if i >= 2)
-            recent = {}
-            sampled = {}
-            position = 0
-            for index in sorted(needed):
-                if index - position > 32:
-                    if not capture.set(cv2.CAP_PROP_POS_FRAMES, int(index)):
-                        raise DecodeError(f"Could not seek to frame {index}")
-                    position = index
-                while position < index:
-                    if not capture.grab():
-                        raise DecodeError(f"Could not advance past frame {position}")
-                    position += 1
-                ok, frame = capture.read()
-                if not ok:
-                    raise DecodeError(f"Could not decode video frame {index}")
-                position += 1
-                if self.detector is not None:
-                    recent = {i: value for i, value in recent.items() if i >= index - 2}
-                    recent[index] = frame
-                if index in targets:
-                    if self.detector is not None:
-                        frame = moving_face(frame, recent.get(index - 2), self.detector)
-                    resized = cv2.resize(frame, (224, 224))
-                    sampled[index] = cv2.cvtColor(resized, cv2.COLOR_BGR2RGB)
-            frames = [sampled[i] for i in indices]
-        finally:
-            capture.release()
-
+    def embed(self, frames):
         return self.resnet(self.preprocess(np.asarray(frames, dtype=np.float32)), training=False).numpy()
+
+
+def sample_video(path, detector=None):
+    import cv2
+
+    capture = cv2.VideoCapture(str(path), cv2.CAP_FFMPEG, [cv2.CAP_PROP_N_THREADS, 1])
+    if not capture.isOpened():
+        capture.release()
+        capture = cv2.VideoCapture(str(path))
+    try:
+        frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
+        if frame_count < 1:
+            raise DecodeError("No readable video frames")
+        indices = np.linspace(0, frame_count - 1, SHAPES["video"][0], dtype=int)
+        targets = set(indices)
+        needed = set(targets)
+        if detector is not None:
+            needed.update(i - 2 for i in targets if i >= 2)
+        recent = {}
+        sampled = {}
+        position = 0
+        for index in sorted(needed):
+            if index - position > 32:
+                if not capture.set(cv2.CAP_PROP_POS_FRAMES, int(index)):
+                    raise DecodeError(f"Could not seek to frame {index}")
+                position = index
+            while position < index:
+                if not capture.grab():
+                    raise DecodeError(f"Could not advance past frame {position}")
+                position += 1
+            ok, frame = capture.read()
+            if not ok:
+                raise DecodeError(f"Could not decode video frame {index}")
+            position += 1
+            if detector is not None:
+                recent = {i: value for i, value in recent.items() if i >= index - 2}
+                recent[index] = frame
+            if index in targets:
+                if detector is not None:
+                    frame = moving_face(frame, recent.get(index - 2), detector)
+                resized = cv2.resize(frame, (224, 224))
+                sampled[index] = cv2.cvtColor(resized, cv2.COLOR_BGR2RGB)
+        frames = [sampled[i] for i in indices]
+    finally:
+        capture.release()
+    return frames
 
 
 def feature_path(output, modality, clip_id):
