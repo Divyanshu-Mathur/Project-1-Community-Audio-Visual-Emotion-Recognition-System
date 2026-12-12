@@ -67,6 +67,31 @@ For a small training run, add `--train-subset` to the training command. Extract 
 
 The bundle at `artifacts/audio.skops` stores the fitted forest, extractor settings, class order, and training report. The prediction command checks compatibility before using the same MFCC extractor on the input clip. Use locally generated bundles or bundles from a trusted source.
 
+## Reproduce the Phase 3.1 audio benchmark
+
+The Random Forest trained on 9,988 of 9,989 annotated training clips. The development evaluation covered 1,108 of 1,109 clips. The mirror was missing one clip per split.
+
+| Model | Development accuracy | Macro-F1 |
+| --- | ---: | ---: |
+| 13-MFCC Random Forest | 42.33% | 0.0873 |
+| Always predict neutral | 42.33% | 0.0850 |
+
+The forest predicted neutral on 1,092 of 1,108 clips. It recognized one joy clip and had zero recall for the other five non-neutral classes. The test split is reserved for final evaluation. The mirror has a different audio downmix gain from direct MP4 decoding, so these metrics apply to the pinned FLAC source. See the [benchmark report](benchmarks/phase-3.1-audio.json) for the excluded clip IDs, archive hashes, settings, and measurements.
+
+Use the [official MELD annotation CSVs](https://github.com/declare-lab/MELD/tree/e8cedf27b5d2877e198332c957127e16eb214afe/data/MELD) and the [pinned MELD audio mirror](https://huggingface.co/datasets/ajyy/MELD_audio/tree/04d12620645c045d6bcae5f04094d29f586ea6aa/archive). Extract `train.tar.gz` and `dev.tar.gz` from the mirror into one directory so it contains `train/dia*_utt*.flac` and `dev/dia*_utt*.flac`. Use a separate feature cache for this source.
+
+```sh
+python3 -m pip install -r requirements-audio.txt
+python3 -m cavers.prepare --audio-flac --data-root data/MELD-audio \
+  --metadata-dir data/meld-annotations --output artifacts/audio-benchmark/manifest.json
+python3 -m cavers.features --manifest artifacts/audio-benchmark/manifest.json \
+  --data-root data/MELD-audio --modality audio --output artifacts/audio-benchmark/features
+python3 -m cavers.audio_model train --manifest artifacts/audio-benchmark/manifest.json \
+  --features artifacts/audio-benchmark/features --bundle artifacts/audio-benchmark/audio.skops
+```
+
+The report gives accuracy, macro-F1, per-emotion recall, and confusion matrices. Matrix rows are true labels and columns are predictions, both in the reported class order. For an equivalent split selection from the original MP4 archive, use the standard media manifest and pass `--split train --split dev` to feature extraction.
+
 ## Development roadmap
 
 Phases 1 through 3 deliver the MELD manifest, audio and video extraction, and the audio-only baseline.

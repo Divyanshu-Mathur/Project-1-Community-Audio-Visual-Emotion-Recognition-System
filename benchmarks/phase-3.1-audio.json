@@ -1,0 +1,287 @@
+{
+  "dataset": {
+    "annotations_revision": "e8cedf27b5d2877e198332c957127e16eb214afe",
+    "audio_source": "https://huggingface.co/datasets/ajyy/MELD_audio/tree/04d12620645c045d6bcae5f04094d29f586ea6aa/archive",
+    "archive_sha256": {
+      "train": "ddf650657ed9232b27bd4789adcfc504156df3f87d4b6073c37de637b9f97aa9",
+      "dev": "1b04cc9368d66a24442666eaa32a8c2da19332fd769c9b1aa02258a605748678"
+    },
+    "coverage": {
+      "train": 9989,
+      "dev": 1109
+    },
+    "manifest_exclusions": [
+      {
+        "clip_id": "train/dia125_utt3",
+        "emotion": "neutral",
+        "reason": "missing_media"
+      },
+      {
+        "clip_id": "dev/dia110_utt7",
+        "emotion": "neutral",
+        "reason": "missing_media"
+      }
+    ],
+    "input_note": "The FLAC mirror uses a different downmix gain from direct MP4 decoding. The benchmark estimates performance on the mirror source."
+  },
+  "environment": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.16"
+  },
+  "extraction": {
+    "workers": 8,
+    "worker_seconds": 518.3155167499917,
+    "elapsed_including_download_wait_seconds": 168.49214587499955,
+    "counts": {
+      "written": 11096,
+      "cached": 0,
+      "failed": 0
+    },
+    "failures": []
+  },
+  "training": {
+    "class_order": [
+      "anger",
+      "disgust",
+      "fear",
+      "joy",
+      "neutral",
+      "sadness",
+      "surprise"
+    ],
+    "seed": 42,
+    "train_subset": false,
+    "model": "RandomForestClassifier",
+    "model_parameters": {
+      "bootstrap": true,
+      "ccp_alpha": 0.0,
+      "class_weight": null,
+      "criterion": "gini",
+      "max_depth": 7,
+      "max_features": "sqrt",
+      "max_leaf_nodes": null,
+      "max_samples": null,
+      "min_impurity_decrease": 0.0,
+      "min_samples_leaf": 1,
+      "min_samples_split": 5,
+      "min_weight_fraction_leaf": 0.0,
+      "monotonic_cst": null,
+      "n_estimators": 400,
+      "n_jobs": null,
+      "oob_score": false,
+      "random_state": 42,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "extractor": {
+      "revision": 1,
+      "sample_rate": 16000,
+      "seconds": 5,
+      "n_mfcc": 13,
+      "n_fft": 1024,
+      "hop_length": 256,
+      "n_mels": 64,
+      "librosa": "0.11.0",
+      "ffmpeg_package": "0.6.0",
+      "numpy": "2.1.3"
+    },
+    "manifest_sha256": "960c4b7cf17681fe8b592d6c9d6d82f80712a2fd6314bdd347d6d073701d3265",
+    "scikit_learn": "1.7.2",
+    "train": {
+      "used": 9988,
+      "missing_feature_ids": [],
+      "manifest_excluded": 1,
+      "support": {
+        "anger": 1109,
+        "disgust": 271,
+        "fear": 268,
+        "joy": 1743,
+        "neutral": 4709,
+        "sadness": 683,
+        "surprise": 1205
+      },
+      "classifier_fit_seconds": 5.244040708001194
+    },
+    "dev": {
+      "used": 1108,
+      "missing_feature_ids": [],
+      "manifest_excluded": 1,
+      "classifier_batch_seconds": 0.025499666999166948,
+      "random_forest": {
+        "accuracy": 0.4232851985559567,
+        "macro_f1": 0.08733021963407343,
+        "recall": {
+          "anger": 0.0,
+          "disgust": 0.0,
+          "fear": 0.0,
+          "joy": 0.006134969325153374,
+          "neutral": 0.997867803837953,
+          "sadness": 0.0,
+          "surprise": 0.0
+        },
+        "confusion_matrix": [
+          [
+            0,
+            0,
+            0,
+            2,
+            151,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            22,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            39,
+            0,
+            1
+          ],
+          [
+            2,
+            0,
+            0,
+            1,
+            159,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            1,
+            468,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            2,
+            108,
+            0,
+            1
+          ],
+          [
+            3,
+            0,
+            0,
+            2,
+            145,
+            0,
+            0
+          ]
+        ],
+        "support": {
+          "anger": 153,
+          "disgust": 22,
+          "fear": 40,
+          "joy": 163,
+          "neutral": 469,
+          "sadness": 111,
+          "surprise": 150
+        }
+      },
+      "majority_class": "neutral",
+      "majority_baseline": {
+        "accuracy": 0.4232851985559567,
+        "macro_f1": 0.0849714648065948,
+        "recall": {
+          "anger": 0.0,
+          "disgust": 0.0,
+          "fear": 0.0,
+          "joy": 0.0,
+          "neutral": 1.0,
+          "sadness": 0.0,
+          "surprise": 0.0
+        },
+        "confusion_matrix": [
+          [
+            0,
+            0,
+            0,
+            0,
+            153,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            22,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            40,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            163,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            469,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            111,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            150,
+            0,
+            0
+          ]
+        ],
+        "support": {
+          "anger": 153,
+          "disgust": 22,
+          "fear": 40,
+          "joy": 163,
+          "neutral": 469,
+          "sadness": 111,
+          "surprise": 150
+        }
+      }
+    }
+  }
+}

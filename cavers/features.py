@@ -138,7 +138,7 @@ def read_manifest(path):
     return manifest, clips
 
 
-def extract(manifest_path, data_root, output, modalities, subset):
+def extract(manifest_path, data_root, output, modalities, subset, splits=None):
     manifest, clips = read_manifest(manifest_path)
     selected = manifest["train_subset"]["clip_ids"] if subset else clips
     counts = {"written": 0, "cached": 0, "failed": 0}
@@ -148,9 +148,15 @@ def extract(manifest_path, data_root, output, modalities, subset):
         config = settings(modality)
         extractor = audio_features if modality == "audio" else None
         for clip_id in sorted(selected):
+            if splits and clips[clip_id]["split"] not in splits:
+                continue
             path = feature_path(output, modality, clip_id)
             try:
-                source = (data_root / clips[clip_id]["video_path"]).resolve()
+                clip = clips[clip_id]
+                relative_path = clip.get(f"{modality}_path") or clip.get("video_path")
+                if relative_path is None:
+                    raise DecodeError(f"No {modality} source listed in the manifest")
+                source = (data_root / relative_path).resolve()
                 if not source.is_relative_to(data_root):
                     raise DecodeError("Media path is outside the data root")
                 with source.open("rb") as stream:
@@ -189,9 +195,11 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("artifacts/features"))
     parser.add_argument("--modality", choices=("audio", "video", "both"), default="both")
     parser.add_argument("--train-subset", action="store_true")
+    parser.add_argument("--split", choices=("train", "dev", "test"), action="append",
+                        help="include only this split; repeat to select multiple splits")
     args = parser.parse_args()
     modalities = tuple(SHAPES) if args.modality == "both" else (args.modality,)
-    report = extract(args.manifest, args.data_root, args.output, modalities, args.train_subset)
+    report = extract(args.manifest, args.data_root, args.output, modalities, args.train_subset, args.split)
     write_atomic(args.output / "extraction-report.json",
                  lambda stream: stream.write(json.dumps(report, indent=2).encode()))
     print(json.dumps(report["counts"]))

@@ -6,11 +6,12 @@ import json
 from collections import Counter
 from importlib.metadata import version
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 import skops.io
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, f1_score
+from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, recall_score
 
 from cavers.features import (
     audio_features,
@@ -42,6 +43,9 @@ def examples(clip_ids, clips, directory, config):
 def scores(expected, predicted):
     return {"accuracy": accuracy_score(expected, predicted),
             "macro_f1": f1_score(expected, predicted, labels=EMOTIONS, average="macro", zero_division=0),
+            "recall": dict(zip(EMOTIONS, recall_score(expected, predicted, labels=EMOTIONS,
+                                                      average=None, zero_division=0).tolist())),
+            "confusion_matrix": confusion_matrix(expected, predicted, labels=EMOTIONS).tolist(),
             "support": {label: int(np.count_nonzero(expected == label)) for label in EMOTIONS}}
 
 
@@ -61,19 +65,36 @@ def train(manifest_path, directory, bundle_path, subset, seed):
     if missing_classes:
         raise ValueError(f"Training features are missing for emotions: {', '.join(missing_classes)}")
     model = RandomForestClassifier(n_estimators=400, max_depth=7, min_samples_split=5, random_state=seed)
+    fit_start = perf_counter()
     model.fit(values, labels)
+    fit_seconds = perf_counter() - fit_start
 
     dev_ids = [key for key, clip in clips.items() if clip["split"] == "dev"]
     dev_values, dev_labels, dev_missing = examples(dev_ids, clips, directory, config)
     report = {
-        "train": {"used": len(labels), "missing_feature_ids": missing},
+        "class_order": list(EMOTIONS),
+        "seed": seed,
+        "train_subset": subset,
+        "model": type(model).__name__,
+        "model_parameters": model.get_params(),
+        "extractor": config,
+        "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+        "scikit_learn": version("scikit-learn"),
+        "train": {"used": len(labels), "missing_feature_ids": missing,
+                  "manifest_excluded": manifest.get("summary", {}).get("train", {}).get("excluded", 0),
+                  "support": {label: int(np.count_nonzero(labels == label)) for label in EMOTIONS},
+                  "classifier_fit_seconds": fit_seconds},
         "dev": {"used": len(dev_labels), "missing_feature_ids": dev_missing,
                 "manifest_excluded": manifest.get("summary", {}).get("dev", {}).get("excluded", 0)},
     }
     if len(dev_labels):
         majority = Counter(labels).most_common(1)[0][0]
+        predict_start = perf_counter()
+        predictions = model.predict(dev_values)
+        predict_seconds = perf_counter() - predict_start
         report["dev"].update(
-            random_forest=scores(dev_labels, model.predict(dev_values)),
+            classifier_batch_seconds=predict_seconds,
+            random_forest=scores(dev_labels, predictions),
             majority_class=majority,
             majority_baseline=scores(dev_labels, np.repeat(majority, len(dev_labels))),
         )
@@ -84,7 +105,7 @@ def train(manifest_path, directory, bundle_path, subset, seed):
         "class_order": list(EMOTIONS),
         "extractor": config,
         "scikit_learn": version("scikit-learn"),
-        "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+        "manifest_sha256": report["manifest_sha256"],
         "seed": seed,
         "train_subset": subset,
         "report": report,

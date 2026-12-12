@@ -78,6 +78,20 @@ class ManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing media directory"):
             self.manifest()
 
+    def test_flac_manifest_covers_train_and_dev_only(self):
+        for split in ("train", "dev"):
+            directory = self.root / split
+            directory.mkdir()
+            (directory / "dia1_utt0.flac").write_bytes(b"fixture")
+        (self.root / "test_sent_emo.csv").unlink()
+
+        manifest = build_manifest(self.root, self.root, 1, 42, audio_flac=True)
+
+        self.assertEqual(list(manifest["summary"]), ["train", "dev"])
+        self.assertEqual([clip["audio_path"] for clip in manifest["clips"]],
+                         ["train/dia1_utt0.flac", "dev/dia1_utt0.flac"])
+        self.assertEqual(manifest["train_subset"]["clip_ids"], ["train/dia1_utt0"])
+
     def test_cli_writes_and_preserves_last_good_output(self):
         output = self.root / "results" / "manifest.json"
         args = [sys.executable, "-m", "cavers.prepare", "--data-root", str(self.root),
