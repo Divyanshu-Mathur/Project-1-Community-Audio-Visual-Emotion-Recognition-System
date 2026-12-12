@@ -12,7 +12,7 @@ from zipfile import BadZipFile
 
 import numpy as np
 
-SHAPES = {"audio": (13,), "video": (16, 2048)}
+SHAPES = {"audio": (13,), "video": (16, 2048), "face": (16, 2048)}
 CLIP_ID = re.compile(r"(train|dev|test)/dia[0-9]+_utt[0-9]+")
 AUDIO_SETTINGS = {"sample_rate": 16000, "seconds": 5, "n_mfcc": 13,
                   "n_fft": 1024, "hop_length": 256, "n_mels": 64}
@@ -27,7 +27,8 @@ def settings(modality):
         return {"revision": 1, **AUDIO_SETTINGS,
                 "librosa": version("librosa"), "ffmpeg_package": version("imageio-ffmpeg"),
                 "numpy": np.__version__}
-    return {"revision": 1, "frames": 16, "resolution": 224, "weights": "imagenet",
+    extra = {"crop": "frontal-mouth-motion-v1", "fallback": "full-frame"} if modality == "face" else {}
+    return {**extra, "revision": 1, "frames": 16, "resolution": 224, "weights": "imagenet",
             "tensorflow": version("tensorflow"), "opencv": version("opencv-python-headless"),
             "keras": version("keras"), "numpy": np.__version__}
 
@@ -63,9 +64,40 @@ def audio_features(path):
     return features.mean(axis=1)
 
 
+def moving_face(frame, reference, detector):
+    """Choose a frontal face by lower-face motion, falling back to the full frame."""
+    import cv2
+
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    faces = detector.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=4, minSize=(24, 24))
+    if not len(faces):
+        return frame
+    motion = None
+    if reference is not None and reference.shape == frame.shape:
+        motion = cv2.absdiff(gray, cv2.cvtColor(reference, cv2.COLOR_BGR2GRAY))
+
+    def rank(box):
+        x, y, w, h = box
+        score = 0.0
+        if motion is not None:
+            region = motion[y:y + h, x + w // 4:x + 3 * w // 4]
+            score = float(region[2 * h // 3:].mean() - region[:h // 2].mean())
+        return score, w * h, -x, -y
+
+    x, y, w, h = max(faces, key=rank)
+    return frame[y:y + h, x:x + w]
+
+
 class VideoExtractor:
-    def __init__(self):
+    def __init__(self, face=False):
+        import cv2
         import tensorflow as tf
+
+        self.detector = None
+        if face:
+            self.detector = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+            if self.detector.empty():
+                raise ValueError("OpenCV frontal face detector unavailable")
 
         self.resnet = tf.keras.applications.ResNet50(weights="imagenet", include_top=False, pooling="avg")
         self.preprocess = tf.keras.applications.resnet50.preprocess_input
@@ -82,10 +114,20 @@ class VideoExtractor:
             previous = -1
             for index in np.linspace(0, frame_count - 1, SHAPES["video"][0], dtype=int):
                 if index != previous:
-                    capture.set(cv2.CAP_PROP_POS_FRAMES, int(index))
+                    reference = None
+                    if self.detector is not None and index >= 2:
+                        capture.set(cv2.CAP_PROP_POS_FRAMES, int(index) - 2)
+                        ok, reference = capture.read()
+                        if not ok:
+                            reference = None
+                        capture.grab()
+                    else:
+                        capture.set(cv2.CAP_PROP_POS_FRAMES, int(index))
                     ok, frame = capture.read()
                     if not ok:
                         raise DecodeError(f"Could not decode video frame {index}")
+                    if self.detector is not None:
+                        frame = moving_face(frame, reference, self.detector)
                     resized = cv2.resize(frame, (224, 224))
                     frames.append(cv2.cvtColor(resized, cv2.COLOR_BGR2RGB))
                 else:
@@ -180,7 +222,7 @@ def extract(manifest_path, data_root, output, modalities, subset, splits=None):
                 counts["cached"] += 1
                 continue
             if extractor is None:
-                extractor = VideoExtractor()
+                extractor = VideoExtractor(face=modality == "face")
             try:
                 values = validate_features(np.asarray(extractor(source), dtype=np.float32), modality)
             except ValueError as error:
@@ -199,12 +241,12 @@ def main():
     parser.add_argument("--manifest", type=Path, default=Path("artifacts/meld-manifest.json"))
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("artifacts/features"))
-    parser.add_argument("--modality", choices=("audio", "video", "both"), default="both")
+    parser.add_argument("--modality", choices=("audio", "video", "face", "both"), default="both")
     parser.add_argument("--train-subset", action="store_true")
     parser.add_argument("--split", choices=("train", "dev", "test"), action="append",
                         help="include only this split; repeat to select multiple splits")
     args = parser.parse_args()
-    modalities = tuple(SHAPES) if args.modality == "both" else (args.modality,)
+    modalities = ("audio", "video") if args.modality == "both" else (args.modality,)
     report = extract(args.manifest, args.data_root, args.output, modalities, args.train_subset, args.split)
     write_atomic(args.output / "extraction-report.json",
                  lambda stream: stream.write(json.dumps(report, indent=2).encode()))

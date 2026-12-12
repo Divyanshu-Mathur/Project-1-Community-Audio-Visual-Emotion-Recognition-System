@@ -127,6 +127,32 @@ python3 -m cavers.speech_model export-dev --manifest "$RUN/manifest.json" \
 
 Set `--device mps` on Apple Silicon or `--device cuda` on a supported GPU for feature extraction. Rerunning extraction reuses valid embeddings based on clip ID, source hash, and encoder settings. The development export includes each clip ID, named emotion scores, and the bundle hash. Development clips are held out of classifier fitting and used for model selection. Fitting a learned fusion model will still require out-of-fold audio and video predictions within the training split.
 
+## Train and run the video baseline
+
+Each candidate reads the same 16 sampled frames per clip. The pooled classifier averages the ResNet50 embeddings and fits a seven-class softmax layer. The BiLSTM preserves frame order and uses the notebook's three bidirectional layers (512, 256, and 128 units), pooling, and dense head. Both train for ten epochs with seed 42. Selection uses development macro-F1 with equal weight for each emotion.
+
+The second view detects frontal faces on each sampled frame. When several faces are visible, it selects the face with the most lower-face motion relative to upper-face motion over two frames. It uses face area to break ties and the full frame when detection fails. This heuristic can select a listener, particularly during scene cuts or when the speaker is offscreen. The benchmark measures emotion classification. Speaker localization accuracy would require separate annotations.
+
+The following commands select up to 100 training clips per emotion and evaluate all available development clips. Use the same feature directory for both extraction commands.
+
+```sh
+python3 -m pip install -r requirements-audio.txt
+RUN=artifacts/phase4
+DATA=data/MELD.Raw
+python3 -m cavers.prepare --data-root "$DATA" --per-emotion 100 --seed 42 --output "$RUN/manifest.json"
+for view in video face; do
+  python3 -m cavers.features --manifest "$RUN/manifest.json" --data-root "$DATA" \
+    --output "$RUN/features" --modality "$view" --split train --train-subset
+  python3 -m cavers.features --manifest "$RUN/manifest.json" --data-root "$DATA" \
+    --output "$RUN/features" --modality "$view" --split dev
+done
+python3 -m cavers.video_model compare --manifest "$RUN/manifest.json" --data-root "$DATA" \
+  --features "$RUN/features" --train-subset --bundle "$RUN/video.npz" --report "$RUN/results.json"
+python3 -m cavers.video_model predict path/to/clip.mp4 --bundle "$RUN/video.npz"
+```
+
+The comparison verifies source MP4 hashes for each cached view. The selected bundle contains numeric classifier weights, the view, extractor settings, and class order. Prediction also uses the Keras ImageNet ResNet50 weights downloaded at first use.
+
 ## Development roadmap
 
 Phases 1 through 3 deliver the MELD manifest, audio and video extraction, and a benchmarked audio model with single-clip prediction and development-score export.
