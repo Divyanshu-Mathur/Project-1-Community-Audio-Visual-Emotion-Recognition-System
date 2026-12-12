@@ -133,6 +133,24 @@ Each candidate reads the same 16 sampled frames per clip. The pooled classifier 
 
 The second view detects frontal faces on a copy of each sampled frame scaled to at most 320 pixels wide, then crops the original frame. When several faces are visible, it selects the face with the most lower-face motion relative to upper-face motion over two frames. It uses face area to break ties and the full frame when detection fails. This heuristic can select a listener, particularly during scene cuts or when the speaker is offscreen. The benchmark measures emotion classification. Speaker localization accuracy would require separate annotations.
 
+The benchmark trained on 700 clips (100 per emotion) and evaluated 1,108 of 1,109 annotated development clips. The archive was missing `dev/dia110_utt7`. The test split is reserved for Phase 7.
+
+| View and classifier | Dev accuracy | Dev macro-F1 |
+| --- | ---: | ---: |
+| Always neutral | 42.33% | 0.0850 |
+| Full frame, pooled | 16.25% | 0.1296 |
+| Full frame, BiLSTM | 14.71% | 0.0971 |
+| Face heuristic, pooled | 14.35% | 0.1066 |
+| Face heuristic, BiLSTM | 12.18% | 0.1005 |
+
+**Full frame, pooled** had the highest development macro-F1. See the [video benchmark](benchmarks/phase-4-video.json) for per-emotion recall, confusion matrices, input hashes, fit times, and the fresh MP4 prediction check.
+
+To run the benchmark winner on one MP4, install `requirements-audio.txt` and use the included classifier weights.
+
+```sh
+python3 -m cavers.video_model predict path/to/clip.mp4 --bundle benchmarks/phase-4-video.npz
+```
+
 The following commands select up to 100 training clips per emotion and evaluate all available development clips. Use the same feature directory for both extraction commands.
 
 ```sh
@@ -155,11 +173,10 @@ The comparison verifies source MP4 hashes for each cached view. The selected bun
 
 ## Development roadmap
 
-Phases 1 through 3 deliver the MELD manifest, audio and video extraction, and a benchmarked audio model with single-clip prediction and development-score export.
+Phases 1 through 4 deliver the MELD manifest, audio and video extraction, and evaluated audio and video models with single-clip prediction. Phase 5 combines their predictions.
 
 | Planned phase | Development | Completion check |
 | --- | --- | --- |
-| 4. Video baseline | Compare a classifier using averaged frame embeddings with the BiLSTM on the same development clips. | Both models have comparable development metrics, and the selected model reloads and predicts from video. |
 | 5. Audio-video fusion | Join predictions by clip ID and emotion order. Compare probability averaging with a classifier trained on independent base-model predictions. | Shuffling either input preserves fusion scores. Evaluate all candidates on the same development clips. |
 | 6. Single-clip prediction | Package the selected models, preprocessing, class labels, and versions behind one prediction command. Define behavior for missing audio or unreadable video. | A fresh checkout with the released bundle predicts from one MP4 and reports the mode, label, and class scores. |
 | 7. Final evaluation | Freeze model choices, evaluate once on the official test split, and update the project results. | Publish accuracy, macro-F1, per-emotion scores, coverage, and the configuration needed to reproduce the comparison. |

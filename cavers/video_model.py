@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 from time import perf_counter
 
@@ -98,9 +99,9 @@ def compare(manifest_path, root, cache, bundle, epochs, seed, train_subset=False
                   source_sha256=digests, coverage={s: manifest["summary"][s] for s in ids},
                   used={s: len(keys) for s, keys in ids.items()},
                   train_subset=train_subset, candidates={}, selection_metric="dev macro_f1")
-    counts = np.bincount(target, minlength=len(EMOTIONS))
-    majority = EMOTIONS[counts.argmax()]
-    report["training_majority_baseline"] = dict(label=majority, **scores(
+    train_counts = manifest["summary"]["train"]["by_emotion"]
+    majority = max(EMOTIONS, key=lambda label: train_counts[label]["included"] + train_counts[label]["excluded"])
+    report["annotated_training_majority_baseline"] = dict(label=majority, **scores(
         labels["dev"], np.repeat(majority, len(labels["dev"]))))
     best = -1
     tf.config.experimental.enable_op_determinism()
@@ -122,11 +123,16 @@ def compare(manifest_path, root, cache, bundle, epochs, seed, train_subset=False
             fit_seconds = perf_counter() - start
             start = perf_counter()
             probabilities = batch_scores(model, samples["dev"])
+            if (not np.isfinite(probabilities).all()
+                    or not np.allclose(probabilities.sum(axis=1), 1, atol=1e-5)):
+                raise ValueError(f"Invalid probabilities from {view} {name}")
             predicted = np.asarray(EMOTIONS)[probabilities.argmax(axis=1)]
             metrics = scores(labels["dev"], predicted)
             candidate = f"{view}_{name}"
             report["candidates"][candidate] = dict(**metrics, fit_seconds=fit_seconds,
                                                     dev_head_seconds=perf_counter() - start)
+            print(f"{candidate}: dev macro-F1 {metrics['macro_f1']:.4f}, "
+                  f"accuracy {metrics['accuracy']:.2%}", file=sys.stderr, flush=True)
             if metrics["macro_f1"] > best:
                 best = metrics["macro_f1"]
                 report["selected"] = candidate
