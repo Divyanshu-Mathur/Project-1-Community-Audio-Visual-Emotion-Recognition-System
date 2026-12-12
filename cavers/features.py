@@ -32,9 +32,8 @@ def settings(modality):
             "keras": version("keras"), "numpy": np.__version__}
 
 
-def audio_features(path):
+def decode_audio(path):
     import imageio_ffmpeg
-    import librosa
 
     config = AUDIO_SETTINGS
     command = [
@@ -48,7 +47,14 @@ def audio_features(path):
         raise DecodeError("Audio decode timed out") from error
     if result.returncode or not result.stdout:
         raise DecodeError(result.stderr.decode(errors="replace").strip() or "No audio samples")
-    samples = np.frombuffer(result.stdout, dtype="<f4")
+    return np.frombuffer(result.stdout, dtype="<f4")
+
+
+def audio_features(path):
+    import librosa
+
+    config = AUDIO_SETTINGS
+    samples = decode_audio(path)
     samples = librosa.util.fix_length(samples, size=config["sample_rate"] * config["seconds"])
     features = librosa.feature.mfcc(
         y=samples, sr=config["sample_rate"], n_mfcc=config["n_mfcc"],

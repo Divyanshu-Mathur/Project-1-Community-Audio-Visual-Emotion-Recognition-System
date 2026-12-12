@@ -92,9 +92,44 @@ python3 -m cavers.audio_model train --manifest artifacts/audio-benchmark/manifes
 
 The report gives accuracy, macro-F1, per-emotion recall, and confusion matrices. Matrix rows are true labels and columns are predictions, both in the reported class order. For an equivalent split selection from the original MP4 archive, use the standard media manifest and pass `--split train --split dev` to feature extraction.
 
+## Compare and run the Phase 3 speech models
+
+The speech benchmark uses the same pinned MELD audio source, manifest, and five-second input limit as Phase 3.1. It compares the MFCC forest, MFCC logistic regression, and frozen WavLM Base using mean pooling or learned attention over eight temporal segments. Class weighting is evaluated with the same training examples. Selection uses development macro-F1.
+
+All candidates used 9,988 training clips and 1,108 development clips, with complete feature coverage across the Phase 3.1 manifest.
+
+| Audio architecture | Development accuracy | Macro-F1 |
+| --- | ---: | ---: |
+| MFCC Random Forest | 42.33% | 0.0873 |
+| MFCC logistic regression | 42.87% | 0.1095 |
+| WavLM mean pooling | 40.61% | **0.2509** |
+| WavLM attention pooling | 41.97% | 0.2065 |
+| WavLM mean pooling with class weighting | 23.38% | 0.1983 |
+| WavLM attention pooling with class weighting | 26.53% | 0.2195 |
+
+Mean-pooled WavLM was selected for its macro-F1. It improved recall for all six non-neutral emotions while reducing overall accuracy by 1.71 percentage points relative to the MFCC forest. Both WavLM pooling methods were evaluated with class weighting, which yielded a lower macro-F1 than the selected configuration. The [full benchmark report](benchmarks/phase-3-audio-models.json) records per-emotion scores, coverage, and timing.
+
+The [Vesper repository](https://github.com/HappyColor/Vesper) supplies training code. This benchmark uses the first four layers of the [pinned Microsoft WavLM Base checkpoint](https://huggingface.co/microsoft/wavlm-base/tree/efa81aae7ff777e464159e0f877d54eac5b84f81) since a public Vesper-4 weight file could not be verified. Microsoft documents LibriSpeech-960 pretraining and links the [MIT license](https://github.com/microsoft/unilm/blob/master/LICENSE). The extractor verifies the configuration and weight file hashes before loading them.
+
+```sh
+python3 -m pip install -r requirements-speech.txt
+RUN=artifacts/audio-benchmark
+python3 -m cavers.speech_features --manifest "$RUN/manifest.json" \
+  --data-root data/MELD-audio --output "$RUN/embeddings" --batch-size 256
+python3 -m cavers.speech_model compare --manifest "$RUN/manifest.json" \
+  --mfcc-features "$RUN/features" --speech-features "$RUN/embeddings" \
+  --mfcc-bundle "$RUN/audio.skops" --bundle "$RUN/selected.skops" --report "$RUN/comparison.json"
+python3 -m cavers.speech_model predict path/to/clip.mp4 --bundle "$RUN/selected.skops"
+python3 -m cavers.speech_model export-dev --manifest "$RUN/manifest.json" \
+  --mfcc-features "$RUN/features" --speech-features "$RUN/embeddings" \
+  --bundle "$RUN/selected.skops" --output "$RUN/dev-predictions.jsonl"
+```
+
+Set `--device mps` on Apple Silicon or `--device cuda` on a supported GPU for feature extraction. Rerunning extraction reuses valid embeddings based on clip ID, source hash, and encoder settings. The development export includes each clip ID, named emotion scores, and the bundle hash. Development clips are held out of classifier fitting and used for model selection. Fitting a learned fusion model will still require out-of-fold audio and video predictions within the training split.
+
 ## Development roadmap
 
-Phases 1 through 3 deliver the MELD manifest, audio and video extraction, and the audio-only baseline.
+Phases 1 through 3 deliver the MELD manifest, audio and video extraction, and a benchmarked audio model with single-clip prediction and development-score export.
 
 | Planned phase | Development | Completion check |
 | --- | --- | --- |

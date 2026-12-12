@@ -1,0 +1,599 @@
+{
+  "schema_version": 1,
+  "class_order": [
+    "anger",
+    "disgust",
+    "fear",
+    "joy",
+    "neutral",
+    "sadness",
+    "surprise"
+  ],
+  "seed": 42,
+  "speech_encoder": {
+    "model": "microsoft/wavlm-base",
+    "revision": "efa81aae7ff777e464159e0f877d54eac5b84f81",
+    "encoder_layers": 4,
+    "schema": 1,
+    "duration": 5,
+    "sample_rate": 16000,
+    "torch": "2.8.0",
+    "transformers": "4.56.2",
+    "ffmpeg_package": "0.6.0"
+  },
+  "mfcc_extractor": {
+    "revision": 1,
+    "sample_rate": 16000,
+    "seconds": 5,
+    "n_mfcc": 13,
+    "n_fft": 1024,
+    "hop_length": 256,
+    "n_mels": 64,
+    "librosa": "0.11.0",
+    "ffmpeg_package": "0.6.0",
+    "numpy": "2.1.3"
+  },
+  "scikit_learn": "1.7.2",
+  "attention_segments": 8,
+  "attention_epochs": 12,
+  "manifest_sha256": "960c4b7cf17681fe8b592d6c9d6d82f80712a2fd6314bdd347d6d073701d3265",
+  "selected": "wavlm_mean",
+  "selection_metric": "dev_macro_f1",
+  "candidates": {
+    "mfcc_forest": {
+      "accuracy": 0.4232851985559567,
+      "macro_f1": 0.08733021963407343,
+      "recall": {
+        "anger": 0.0,
+        "disgust": 0.0,
+        "fear": 0.0,
+        "joy": 0.006134969325153374,
+        "neutral": 0.997867803837953,
+        "sadness": 0.0,
+        "surprise": 0.0
+      },
+      "confusion_matrix": [
+        [
+          0,
+          0,
+          0,
+          2,
+          151,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          22,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          39,
+          0,
+          1
+        ],
+        [
+          2,
+          0,
+          0,
+          1,
+          159,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          468,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          2,
+          108,
+          0,
+          1
+        ],
+        [
+          3,
+          0,
+          0,
+          2,
+          145,
+          0,
+          0
+        ]
+      ],
+      "support": {
+        "anger": 153,
+        "disgust": 22,
+        "fear": 40,
+        "joy": 163,
+        "neutral": 469,
+        "sadness": 111,
+        "surprise": 150
+      },
+      "fit_seconds": null,
+      "dev_classifier_seconds": 0.025794250002945773
+    },
+    "mfcc_logistic": {
+      "accuracy": 0.4287003610108303,
+      "macro_f1": 0.10954832373222177,
+      "recall": {
+        "anger": 0.08496732026143791,
+        "disgust": 0.0,
+        "fear": 0.0,
+        "joy": 0.006134969325153374,
+        "neutral": 0.9808102345415778,
+        "sadness": 0.0,
+        "surprise": 0.006666666666666667
+      },
+      "confusion_matrix": [
+        [
+          13,
+          0,
+          0,
+          2,
+          138,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          21,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          40,
+          0,
+          0
+        ],
+        [
+          4,
+          0,
+          0,
+          1,
+          157,
+          0,
+          1
+        ],
+        [
+          6,
+          0,
+          0,
+          3,
+          460,
+          0,
+          0
+        ],
+        [
+          4,
+          0,
+          0,
+          1,
+          105,
+          0,
+          1
+        ],
+        [
+          2,
+          0,
+          0,
+          2,
+          145,
+          0,
+          1
+        ]
+      ],
+      "support": {
+        "anger": 153,
+        "disgust": 22,
+        "fear": 40,
+        "joy": 163,
+        "neutral": 469,
+        "sadness": 111,
+        "surprise": 150
+      },
+      "fit_seconds": 0.047239625004294794,
+      "dev_classifier_seconds": 0.0010507090046303347
+    },
+    "wavlm_mean": {
+      "accuracy": 0.40613718411552346,
+      "macro_f1": 0.2508722041529664,
+      "recall": {
+        "anger": 0.3202614379084967,
+        "disgust": 0.09090909090909091,
+        "fear": 0.075,
+        "joy": 0.1656441717791411,
+        "neutral": 0.6673773987206824,
+        "sadness": 0.12612612612612611,
+        "surprise": 0.28
+      },
+      "confusion_matrix": [
+        [
+          49,
+          8,
+          2,
+          18,
+          62,
+          4,
+          10
+        ],
+        [
+          3,
+          2,
+          0,
+          2,
+          8,
+          4,
+          3
+        ],
+        [
+          6,
+          2,
+          3,
+          2,
+          20,
+          0,
+          7
+        ],
+        [
+          10,
+          4,
+          8,
+          27,
+          93,
+          8,
+          13
+        ],
+        [
+          23,
+          13,
+          12,
+          46,
+          313,
+          28,
+          34
+        ],
+        [
+          9,
+          2,
+          1,
+          9,
+          64,
+          14,
+          12
+        ],
+        [
+          12,
+          3,
+          7,
+          26,
+          55,
+          5,
+          42
+        ]
+      ],
+      "support": {
+        "anger": 153,
+        "disgust": 22,
+        "fear": 40,
+        "joy": 163,
+        "neutral": 469,
+        "sadness": 111,
+        "surprise": 150
+      },
+      "fit_seconds": 4.071541792000062,
+      "dev_classifier_seconds": 0.003946875003748573
+    },
+    "wavlm_attention": {
+      "accuracy": 0.4196750902527076,
+      "macro_f1": 0.20652654524503325,
+      "recall": {
+        "anger": 0.3006535947712418,
+        "disgust": 0.0,
+        "fear": 0.0,
+        "joy": 0.3067484662576687,
+        "neutral": 0.7420042643923241,
+        "sadness": 0.05405405405405406,
+        "surprise": 0.1
+      },
+      "confusion_matrix": [
+        [
+          46,
+          0,
+          0,
+          38,
+          64,
+          0,
+          5
+        ],
+        [
+          3,
+          0,
+          0,
+          5,
+          12,
+          0,
+          2
+        ],
+        [
+          6,
+          0,
+          0,
+          6,
+          25,
+          0,
+          3
+        ],
+        [
+          11,
+          0,
+          0,
+          50,
+          92,
+          2,
+          8
+        ],
+        [
+          23,
+          0,
+          1,
+          80,
+          348,
+          5,
+          12
+        ],
+        [
+          6,
+          0,
+          0,
+          20,
+          76,
+          6,
+          3
+        ],
+        [
+          12,
+          0,
+          0,
+          46,
+          77,
+          0,
+          15
+        ]
+      ],
+      "support": {
+        "anger": 153,
+        "disgust": 22,
+        "fear": 40,
+        "joy": 163,
+        "neutral": 469,
+        "sadness": 111,
+        "surprise": 150
+      },
+      "fit_seconds": 2.1897595420014113,
+      "dev_classifier_seconds": 0.005809624999528751
+    },
+    "wavlm_mean_balanced": {
+      "accuracy": 0.23375451263537905,
+      "macro_f1": 0.19827897232214822,
+      "recall": {
+        "anger": 0.3333333333333333,
+        "disgust": 0.13636363636363635,
+        "fear": 0.1,
+        "joy": 0.1901840490797546,
+        "neutral": 0.19829424307036247,
+        "sadness": 0.27927927927927926,
+        "surprise": 0.30666666666666664
+      },
+      "confusion_matrix": [
+        [
+          51,
+          18,
+          13,
+          19,
+          19,
+          11,
+          22
+        ],
+        [
+          3,
+          3,
+          1,
+          4,
+          1,
+          7,
+          3
+        ],
+        [
+          10,
+          7,
+          4,
+          3,
+          5,
+          3,
+          8
+        ],
+        [
+          23,
+          20,
+          19,
+          31,
+          29,
+          21,
+          20
+        ],
+        [
+          41,
+          63,
+          45,
+          75,
+          93,
+          82,
+          70
+        ],
+        [
+          13,
+          16,
+          11,
+          10,
+          15,
+          31,
+          15
+        ],
+        [
+          20,
+          15,
+          16,
+          22,
+          15,
+          16,
+          46
+        ]
+      ],
+      "support": {
+        "anger": 153,
+        "disgust": 22,
+        "fear": 40,
+        "joy": 163,
+        "neutral": 469,
+        "sadness": 111,
+        "surprise": 150
+      },
+      "fit_seconds": 3.3726056249943213,
+      "dev_classifier_seconds": 0.0031024999989313073
+    },
+    "wavlm_attention_balanced": {
+      "accuracy": 0.26534296028880866,
+      "macro_f1": 0.21949954901473712,
+      "recall": {
+        "anger": 0.35947712418300654,
+        "disgust": 0.045454545454545456,
+        "fear": 0.075,
+        "joy": 0.4294478527607362,
+        "neutral": 0.18976545842217485,
+        "sadness": 0.32432432432432434,
+        "surprise": 0.26666666666666666
+      },
+      "confusion_matrix": [
+        [
+          55,
+          13,
+          14,
+          42,
+          11,
+          7,
+          11
+        ],
+        [
+          5,
+          1,
+          0,
+          6,
+          2,
+          4,
+          4
+        ],
+        [
+          7,
+          2,
+          3,
+          10,
+          7,
+          2,
+          9
+        ],
+        [
+          22,
+          11,
+          6,
+          70,
+          15,
+          22,
+          17
+        ],
+        [
+          46,
+          37,
+          38,
+          149,
+          89,
+          60,
+          50
+        ],
+        [
+          10,
+          7,
+          8,
+          24,
+          17,
+          36,
+          9
+        ],
+        [
+          18,
+          7,
+          9,
+          51,
+          14,
+          11,
+          40
+        ]
+      ],
+      "support": {
+        "anger": 153,
+        "disgust": 22,
+        "fear": 40,
+        "joy": 163,
+        "neutral": 469,
+        "sadness": 111,
+        "surprise": 150
+      },
+      "fit_seconds": 1.4485701660014456,
+      "dev_classifier_seconds": 0.0040465420024702325
+    }
+  },
+  "coverage": {
+    "train": {
+      "evaluated": 9988,
+      "missing_features": [],
+      "manifest_excluded": 1
+    },
+    "dev": {
+      "evaluated": 1108,
+      "missing_features": [],
+      "manifest_excluded": 1
+    }
+  },
+  "verification": {
+    "development_export_rows": 1108,
+    "mp4_prediction_check": "neutral",
+    "flac_vs_mp4_max_probability_delta_for_sample": 9.636868711360158e-06,
+    "timing_device": "Apple Silicon, MPS for WavLM and CPU for MFCC",
+    "timing_clips": 12,
+    "median_wavlm_decode_and_encode_seconds": 0.41350118800255586,
+    "median_mfcc_decode_and_extract_seconds": 0.08462533299825736
+  }
+}
