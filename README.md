@@ -1,6 +1,6 @@
 # CAVERS
 
-CAVERS is a community audio-visual emotion recognition project. Phase 1 builds the clip manifest for feature extraction and evaluation. The original notebooks and academic reports describe the earlier experiments.
+CAVERS is a community audio-visual emotion recognition project. The released predictor uses speech when audio decodes and falls back to video when it cannot. The original notebooks and academic reports describe the earlier experiments.
 
 ## Predict one MP4
 
@@ -16,6 +16,39 @@ The command writes JSON with the inference `mode`, routing `reason`, predicted `
 If audio is missing or fails to decode, the command tries the Phase 4 full-frame model on 16 sampled video frames and reports `mode=video` and `reason=audio_unavailable`. If neither track decodes, it exits with a nonzero status and writes an error to stderr. Classifier and checkpoint failures also surface as errors.
 
 On first use the audio path downloads and verifies the pinned Microsoft WavLM Base checkpoint (about 360 MiB). For offline use, pass `--checkpoint /path/to/checkpoint` containing the pinned `config.json` and `pytorch_model.bin`, or use the populated Hugging Face cache with `HF_HUB_OFFLINE=1`. The video fallback uses Keras ImageNet ResNet50 weights and requires a populated Keras cache for offline use. The predictor verifies the selected classifier against the [released policy](benchmarks/phase-5-policy.json) before loading it.
+
+## Final MELD test results
+
+The [frozen Phase 6 policy](https://github.com/Divyanshu-Mathur/Project-1-Community-Audio-Visual-Emotion-Recognition-System/commit/4695141c537bc98b04409c7267b44fb0dc60b893) scored **2,598 of 2,610 official test MP4s** (99.54% coverage). All model choices and the audio-to-video fallback rule were fixed before this run. The audio path scored 2,598 clips and the video fallback scored 0.
+
+The frozen encoder rejected 12 clips where FFmpeg returned more than 80,000 samples for the five-second audio window. These failures are recorded in the prediction CSV. With every failed prediction counted as incorrect, accuracy across all 2,610 annotations was **44.25%**. An initial run stopped at the first such error. The completed run counted failures using the same weights, input capacity, and routing policy.
+
+| Method | Scored-clip accuracy | Scored-clip macro-F1 |
+| --- | ---: | ---: |
+| Released policy | 44.46% | 0.2153 |
+| Always predict neutral (training majority) | 48.19% | 0.0929 |
+
+| Emotion | Scored clips | Recall | F1 |
+| --- | ---: | ---: | ---: |
+| Anger | 343 | 28.28% | 0.3374 |
+| Disgust | 67 | 1.49% | 0.0174 |
+| Fear | 50 | 0.00% | 0.0000 |
+| Joy | 400 | 16.50% | 0.1910 |
+| Neutral | 1,252 | 73.56% | 0.6352 |
+| Sadness | 208 | 8.17% | 0.1118 |
+| Surprise | 278 | 19.06% | 0.2146 |
+
+The support-weighted F1 was 0.4124. Evaluation took 293.7 seconds on an Apple M1 CPU, with median prediction time of 0.103 seconds after the first clip. The timer includes model initialization, input hashing and prediction for the split. Download and extraction took place beforehand.
+
+The [machine-readable report](benchmarks/phase-7-test.json) includes the confusion matrix, precision, coverage, software versions and artifact hashes. The [per-clip results](benchmarks/phase-7-predictions.csv) record the source MP4 hash, expected label, prediction, mode and seven scores. Coverage uses every annotated utterance as its denominator. The accuracy, macro-F1, and per-emotion table above use the clips that received predictions. This split has now been used for final evaluation.
+
+To reproduce the published result, use the [pinned MELD media](https://huggingface.co/datasets/declare-lab/MELD/blob/9abc51ee7903424ffb971297608aa6d3d0de3bfa/MELD.Raw.tar.gz) and [test annotations](https://github.com/declare-lab/MELD/blob/e8cedf27b5d2877e198332c957127e16eb214afe/data/MELD/test_sent_emo.csv). Extract `test.tar.gz` under the data root so that it contains `output_repeated_splits_test/`. The verified SHA-256 of the inner test archive is `aad5bb0514e5d514b920a4ce31f21e148796e5368b760cebcf0d389224600543`.
+
+```sh
+python3 -m pip install -r requirements-predict.txt
+python3 -m cavers.evaluate --data-root data/MELD.Raw \
+  --metadata-dir data/meld-annotations --output artifacts/final-test
+```
 
 ## Prepare MELD
 
@@ -216,11 +249,3 @@ python3 -m cavers.fusion --audio-bundle "$AUDIO/selected.skops" \
 ```
 
 The [fusion report](benchmarks/phase-5-fusion.json) includes per-emotion recall, confusion matrices, and the dialogue assignments for each fold. The [saved policy](benchmarks/phase-5-policy.json) records the selected method, the class order, the two base bundle hashes, and the fitted logistic coefficients for reproducing the learned candidate.
-
-## Development roadmap
-
-Phases 1 through 6 deliver the MELD manifest, feature extraction, evaluated classifiers and fusion policy, and a single-clip prediction command. The official test evaluation remains for Phase 7.
-
-| Planned phase | Development | Completion check |
-| --- | --- | --- |
-| 7. Final evaluation | Freeze model choices, evaluate once on the official test split, and update the project results. | Publish accuracy, macro-F1, per-emotion scores, coverage, and the configuration needed to reproduce the comparison. |

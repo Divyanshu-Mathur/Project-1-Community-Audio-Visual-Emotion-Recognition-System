@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import redirect_stdout
+from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
@@ -17,36 +18,56 @@ AUDIO = "phase-3-audio.skops"
 VIDEO = "phase-4-video.npz"
 
 
+def _bundle_digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 def checked_asset(policy, mode, filename):
     path = ASSETS / filename
-    with path.open("rb") as stream:
-        actual = hashlib.file_digest(stream, "sha256").hexdigest()
+    actual = _bundle_digest(path)
     if actual != policy["base_bundle_sha256"][mode]:
         raise ValueError(f"{mode} classifier checksum mismatch")
     return path
 
 
-def score_audio(samples, bundle_path, checkpoint):
+@lru_cache(maxsize=1)
+def _audio_runtime(bundle_path, checkpoint, bundle_sha256):
     import torch
     from cavers.speech_features import MODEL, SpeechEncoder
-    from cavers.speech_model import load_selected, reduce_frames
+    from cavers.speech_model import load_selected
 
     bundle = load_selected(bundle_path)
     if bundle["name"] != "wavlm_mean" or tuple(bundle["model"].classes_) != EMOTIONS:
         raise ValueError("Unexpected audio classifier")
     torch.set_num_threads(4)
     encoder = SpeechEncoder(checkpoint or MODEL, "cpu")
+    return bundle["model"], encoder
+
+
+def score_audio(samples, bundle_path, checkpoint, bundle_sha256=None):
+    from cavers.speech_model import reduce_frames
+
+    model, encoder = _audio_runtime(bundle_path, checkpoint, bundle_sha256 or _bundle_digest(bundle_path))
     mean, _ = reduce_frames(encoder.frames([samples])[0])
-    return bundle["model"].predict_proba(mean[None])[0]
+    return model.predict_proba(mean[None])[0]
 
 
-def score_video(frames, bundle_path):
-    from cavers.video_model import load_bundle, batch_scores
+@lru_cache(maxsize=1)
+def _video_runtime(bundle_path, bundle_sha256):
+    from cavers.video_model import load_bundle
 
     model, view = load_bundle(bundle_path)
     if view != "video":
         raise ValueError("Expected the full-frame video classifier")
-    return batch_scores(model, VideoExtractor().embed(frames)[None])[0]
+    return model, VideoExtractor()
+
+
+def score_video(frames, bundle_path, bundle_sha256=None):
+    from cavers.video_model import batch_scores
+
+    model, encoder = _video_runtime(bundle_path, bundle_sha256 or _bundle_digest(bundle_path))
+    return batch_scores(model, encoder.embed(frames)[None])[0]
 
 
 def predict(clip, checkpoint=None):
@@ -64,10 +85,10 @@ def predict(clip, checkpoint=None):
         except DecodeError as error:
             raise DecodeError("No decodable audio or video in the input clip") from error
         mode, reason = "video", "audio_unavailable"
-        values = score_video(frames, checked_asset(policy, mode, VIDEO))
+        values = score_video(frames, checked_asset(policy, mode, VIDEO), policy["base_bundle_sha256"][mode])
     else:
         mode, reason = "audio", "selected_policy"
-        values = score_audio(samples, checked_asset(policy, mode, AUDIO), checkpoint)
+        values = score_audio(samples, checked_asset(policy, mode, AUDIO), checkpoint, policy["base_bundle_sha256"][mode])
     if (values.shape != (len(EMOTIONS),) or not np.isfinite(values).all()
             or np.any(values < 0) or not np.isclose(values.sum(), 1, atol=1e-5)):
         raise ValueError("Classifier returned invalid probabilities")

@@ -1,0 +1,268 @@
+{
+  "annotated": 2610,
+  "scored": 2598,
+  "coverage": 0.9954022988505747,
+  "statuses": {
+    "predicted": 2598,
+    "audio_exceeds_encoder_capacity": 12
+  },
+  "modes": {
+    "audio": 2598
+  },
+  "metrics": {
+    "accuracy": 0.4445727482678984,
+    "macro_f1": 0.21534278898848477,
+    "recall": {
+      "anger": 0.282798833819242,
+      "disgust": 0.014925373134328358,
+      "fear": 0.0,
+      "joy": 0.165,
+      "neutral": 0.7356230031948882,
+      "sadness": 0.08173076923076923,
+      "surprise": 0.1906474820143885
+    },
+    "confusion_matrix": [
+      [
+        97,
+        10,
+        8,
+        36,
+        148,
+        17,
+        27
+      ],
+      [
+        15,
+        1,
+        1,
+        5,
+        33,
+        5,
+        7
+      ],
+      [
+        6,
+        2,
+        0,
+        7,
+        30,
+        2,
+        3
+      ],
+      [
+        24,
+        10,
+        14,
+        66,
+        233,
+        12,
+        41
+      ],
+      [
+        63,
+        16,
+        32,
+        114,
+        921,
+        34,
+        72
+      ],
+      [
+        10,
+        4,
+        5,
+        23,
+        136,
+        17,
+        13
+      ],
+      [
+        17,
+        5,
+        7,
+        40,
+        147,
+        9,
+        53
+      ]
+    ],
+    "support": {
+      "anger": 343,
+      "disgust": 67,
+      "fear": 50,
+      "joy": 400,
+      "neutral": 1252,
+      "sadness": 208,
+      "surprise": 278
+    },
+    "weighted_f1": 0.4124142706549197,
+    "per_emotion": {
+      "anger": {
+        "precision": 0.41810344827586204,
+        "recall": 0.282798833819242,
+        "f1": 0.3373913043478261,
+        "support": 343
+      },
+      "disgust": {
+        "precision": 0.020833333333333332,
+        "recall": 0.014925373134328358,
+        "f1": 0.017391304347826087,
+        "support": 67
+      },
+      "fear": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 50
+      },
+      "joy": {
+        "precision": 0.2268041237113402,
+        "recall": 0.165,
+        "f1": 0.191027496382055,
+        "support": 400
+      },
+      "neutral": {
+        "precision": 0.5588592233009708,
+        "recall": 0.7356230031948882,
+        "f1": 0.6351724137931034,
+        "support": 1252
+      },
+      "sadness": {
+        "precision": 0.17708333333333334,
+        "recall": 0.08173076923076923,
+        "f1": 0.1118421052631579,
+        "support": 208
+      },
+      "surprise": {
+        "precision": 0.24537037037037038,
+        "recall": 0.1906474820143885,
+        "f1": 0.2145748987854251,
+        "support": 278
+      }
+    }
+  },
+  "accuracy_over_all_annotations": 0.4425287356321839,
+  "majority_neutral": {
+    "accuracy": 0.4819091608929946,
+    "macro_f1": 0.09291280148423006,
+    "recall": {
+      "anger": 0.0,
+      "disgust": 0.0,
+      "fear": 0.0,
+      "joy": 0.0,
+      "neutral": 1.0,
+      "sadness": 0.0,
+      "surprise": 0.0
+    },
+    "confusion_matrix": [
+      [
+        0,
+        0,
+        0,
+        0,
+        343,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        67,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        50,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        400,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        1252,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        208,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        278,
+        0,
+        0
+      ]
+    ],
+    "support": {
+      "anger": 343,
+      "disgust": 67,
+      "fear": 50,
+      "joy": 400,
+      "neutral": 1252,
+      "sadness": 208,
+      "surprise": 278
+    }
+  },
+  "first_prediction_seconds": 7.396065416993224,
+  "median_subsequent_seconds": 0.10263395799847785,
+  "frozen_commit": "4695141c537bc98b04409c7267b44fb0dc60b893",
+  "policy_sha256": "c31da07e90d3cbaf4dec652d404af600d747a06b32d0c3a4555dfd9419123a7c",
+  "annotations_sha256": "8d37103938f7067600839fe29d5a114a6cd1bcdafb75bec101e06464c5006888",
+  "base_bundle_sha256": {
+    "audio": "f745eed6012565d95d4adba3206dd870275de23342ecc447e443745f0092445e",
+    "video": "05802e6ee418db587b0cbba26a99fad584a1ca952e532df3abe9e60b90730891"
+  },
+  "annotation_revision": "e8cedf27b5d2877e198332c957127e16eb214afe",
+  "media_revision": "9abc51ee7903424ffb971297608aa6d3d0de3bfa",
+  "class_order": [
+    "anger",
+    "disgust",
+    "fear",
+    "joy",
+    "neutral",
+    "sadness",
+    "surprise"
+  ],
+  "device": "cpu",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "processor": "arm64",
+  "python": "3.12.16",
+  "versions": {
+    "numpy": "2.1.3",
+    "torch": "2.8.0",
+    "transformers": "4.56.2",
+    "scikit-learn": "1.7.2",
+    "imageio-ffmpeg": "0.6.0",
+    "tensorflow": "2.19.1",
+    "keras": "3.16.0",
+    "opencv-python-headless": "4.12.0.88"
+  },
+  "evaluation_seconds": 293.745899542002,
+  "predictions_sha256": "2ed1eb06a2daa8accc3bd184e9a253f69887047cdb77b9cc662abf0bde11518b"
+}

@@ -26,6 +26,10 @@ CHECKPOINT_HASHES = {
 }
 
 
+class AudioLengthError(ValueError):
+    """The decoded waveform exceeds the frozen encoder input capacity."""
+
+
 def encoder_settings():
     return {
         "model": MODEL, "revision": REVISION, "encoder_layers": LAYERS, "schema": 1,
@@ -55,6 +59,8 @@ class SpeechEncoder:
         buckets = {}
         frames = [None] * len(waveforms)
         for index, row in enumerate(waveforms):
+            if len(row) > MAX_SAMPLES:
+                raise AudioLengthError(f"Decoded {len(row)} samples for a {MAX_SAMPLES}-sample encoder")
             size = min(MAX_SAMPLES, ((len(row) + BUCKET - 1) // BUCKET) * BUCKET)
             buckets.setdefault(size, []).append(index)
         for size, indices in buckets.items():
