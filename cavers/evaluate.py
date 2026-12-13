@@ -71,7 +71,8 @@ def evaluate(root, metadata, output, checkpoint):
             row["source_sha256"] = digest(path)
             start = perf_counter()
             try:
-                result = predict(path, checkpoint)
+                # The frozen release passed all decoder output to the encoder.
+                result = predict(path, checkpoint, limit_samples=False)
             except AudioLengthError:
                 row["status"] = "audio_exceeds_encoder_capacity"
             except DecodeError:

@@ -70,7 +70,7 @@ def score_video(frames, bundle_path, bundle_sha256=None):
     return batch_scores(model, encoder.embed(frames)[None])[0]
 
 
-def predict(clip, checkpoint=None):
+def predict(clip, checkpoint=None, *, limit_samples=True):
     if not clip.is_file():
         raise FileNotFoundError(f"Clip does not exist: {clip}")
     policy = json.loads((ASSETS / "phase-5-policy.json").read_text())
@@ -78,7 +78,7 @@ def predict(clip, checkpoint=None):
             or tuple(policy["class_order"]) != EMOTIONS):
         raise ValueError("Unsupported prediction policy")
     try:
-        samples = decode_audio(clip)
+        samples = decode_audio(clip, limit_samples=limit_samples)
     except DecodeError:
         try:
             frames = sample_video(clip)

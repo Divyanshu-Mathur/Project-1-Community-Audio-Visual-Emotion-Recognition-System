@@ -1,4 +1,5 @@
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,11 +11,21 @@ except ImportError:
     np = None
 
 if np is not None:
-    from cavers.features import DecodeError, extract, feature_path, load_features
+    from cavers.features import DecodeError, decode_audio, extract, feature_path, load_features
 
 
 @unittest.skipIf(np is None, "Install the feature dependencies")
 class FeatureCacheTests(unittest.TestCase):
+    def test_audio_sample_boundary_after_decoding(self):
+        for size in (79999, 80000, 80005):
+            with self.subTest(size=size):
+                waveform = np.arange(size, dtype="<f4")
+                result = subprocess.CompletedProcess([], 0, stdout=waveform.tobytes())
+                with patch("cavers.features.subprocess.run", return_value=result):
+                    path = Path("clip.mp4")
+                    np.testing.assert_array_equal(decode_audio(path), waveform[:80000])
+                    np.testing.assert_array_equal(decode_audio(path, limit_samples=False), waveform)
+
     def test_resume_reordering_and_invalidation(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

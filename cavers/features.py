@@ -33,7 +33,7 @@ def settings(modality):
             "keras": version("keras"), "numpy": np.__version__}
 
 
-def decode_audio(path):
+def decode_audio(path, *, limit_samples=True):
     import imageio_ffmpeg
 
     config = AUDIO_SETTINGS
@@ -48,7 +48,11 @@ def decode_audio(path):
         raise DecodeError("Audio decode timed out") from error
     if result.returncode or not result.stdout:
         raise DecodeError(result.stderr.decode(errors="replace").strip() or "No audio samples")
-    return np.frombuffer(result.stdout, dtype="<f4")
+    samples = np.frombuffer(result.stdout, dtype="<f4")
+    # FFmpeg's timestamp cutoff can emit extra samples after resampling.
+    if limit_samples:
+        return samples[:config["seconds"] * config["sample_rate"]]
+    return samples
 
 
 def audio_features(path):

@@ -11,7 +11,7 @@ python3 -m pip install -r requirements-predict.txt
 python3 -m cavers.predict path/to/clip.mp4
 ```
 
-The command writes JSON with the inference `mode`, routing `reason`, predicted `emotion`, seven named class `scores`, and the classifier's SHA-256. Audio is the default because it achieved the highest development macro-F1. It uses up to the first five seconds of the first audio track, even when the video is absent or unreadable. Decodable silence follows the audio path.
+The command writes JSON with the inference `mode`, routing `reason`, predicted `emotion`, seven named class `scores`, and the classifier's SHA-256. Audio is the default because it achieved the highest development macro-F1. It uses up to the first five seconds of the first audio track, even when the video is absent or unreadable. Decodable silence follows the audio path. After resampling to 16 kHz, the predictor keeps at most 80,000 samples, including when FFmpeg emits a few extra samples at the cutoff.
 
 If audio is missing or fails to decode, the command tries the Phase 4 full-frame model on 16 sampled video frames and reports `mode=video` and `reason=audio_unavailable`. If neither track decodes, it exits with a nonzero status and writes an error to stderr. Classifier and checkpoint failures also surface as errors.
 
@@ -21,7 +21,7 @@ On first use the audio path downloads and verifies the pinned Microsoft WavLM Ba
 
 The [frozen Phase 6 policy](https://github.com/Divyanshu-Mathur/Project-1-Community-Audio-Visual-Emotion-Recognition-System/commit/4695141c537bc98b04409c7267b44fb0dc60b893) scored **2,598 of 2,610 official test MP4s** (99.54% coverage). All model choices and the audio-to-video fallback rule were fixed before this run. The audio path scored 2,598 clips and the video fallback scored 0.
 
-The frozen encoder rejected 12 clips where FFmpeg returned more than 80,000 samples for the five-second audio window. These failures are recorded in the prediction CSV. With every failed prediction counted as incorrect, accuracy across all 2,610 annotations was **44.25%**. An initial run stopped at the first such error. The completed run counted failures using the same weights, input capacity, and routing policy.
+The frozen encoder rejected 12 clips where FFmpeg returned more than 80,000 samples for the five-second audio window. The published evaluation reproduces that release’s handling of oversized decoder output. These failures are recorded in the prediction CSV. With every failed prediction counted as incorrect, accuracy across all 2,610 annotations was **44.25%**. An initial run stopped at the first such error. The completed run counted failures using the same weights, input capacity, and routing policy.
 
 | Method | Scored-clip accuracy | Scored-clip macro-F1 |
 | --- | ---: | ---: |
